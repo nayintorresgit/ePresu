@@ -1,0 +1,2515 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Presu - Libro Diario y Calendario de Pagos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @media (max-width: 640px) {
+      input, select, textarea, button {
+        font-size: 16px;
+      }
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    .dark .custom-scroll::-webkit-scrollbar-thumb {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen antialiased selection:bg-blue-600 selection:text-white transition-colors duration-200">
+
+  <!-- ==================== PANTALLA DE ACCESO / REGISTRO (USUARIO Y CONTRASEÑA) ==================== -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-xl">
+            $
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight">Presu</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Nube cifrada · Usuario y contraseña</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="toggleThemeMode()"
+          class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition min-h-[38px]"
+        >
+          <span class="theme-label">🌙 Oscuro</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+        <button
+          type="button"
+          id="authTabLogin"
+          onclick="setAuthMode('login')"
+          class="py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-blue-600 text-white"
+        >
+          Iniciar Sesión
+        </button>
+        <button
+          type="button"
+          id="authTabRegister"
+          onclick="setAuthMode('register')"
+          class="py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-700 dark:text-slate-300"
+        >
+          Registrarse
+        </button>
+      </div>
+
+      <form id="authForm" class="space-y-4">
+        <div>
+          <label for="authUsername" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Usuario</label>
+          <input
+            id="authUsername"
+            type="text"
+            required
+            autocomplete="username"
+            placeholder="Ej. nayin_admin"
+            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-blue-500 min-h-[44px]"
+          />
+        </div>
+
+        <div>
+          <label for="authPassword" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Contraseña</label>
+          <input
+            id="authPassword"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="••••••••"
+            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-blue-500 min-h-[44px]"
+          />
+        </div>
+
+        <p id="authFeedback" class="text-xs text-rose-600 dark:text-rose-400 hidden font-medium"></p>
+
+        <button
+          type="submit"
+          id="authSubmitBtn"
+          class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow transition min-h-[46px]"
+        >
+          Entrar a Presu
+        </button>
+      </form>
+
+      <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+        Tus movimientos, quincenas y pagos se cifran en tu dispositivo con tu contraseña antes de sincronizarse con tu espacio en la nube.
+      </p>
+    </div>
+  </div>
+
+  <!-- ==================== APLICACIÓN PRINCIPAL PRESU ==================== -->
+  <div id="appShell" class="hidden">
+    <!-- Barra Superior BCV, Modo Claro/Oscuro y Moneda de Totales -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md border-b border-slate-800">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 font-bold text-lg">
+              $
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Presu</h1>
+                <span id="activeUserBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30"></span>
+              </div>
+              <p id="bcvStatus" class="text-[11px] sm:text-xs text-slate-400">Consultando tasa BCV...</p>
+            </div>
+          </div>
+
+          <div class="flex lg:hidden items-center gap-1.5">
+            <button
+              type="button"
+              onclick="toggleThemeMode()"
+              class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold transition min-h-[36px]"
+            >
+              <span class="theme-label">🌙 Oscuro</span>
+            </button>
+            <div class="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700">
+              <button type="button" data-total-mode="USD" onclick="setTotalCurrency('USD')" class="total-mode-btn px-2 py-1 rounded-lg text-xs font-semibold transition bg-emerald-600 text-white min-h-[32px]">
+                USD
+              </button>
+              <button type="button" data-total-mode="BS" onclick="setTotalCurrency('BS')" class="total-mode-btn px-2 py-1 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white min-h-[32px]">
+                Bs.
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2 sm:gap-2.5">
+          <!-- Tasa BCV del día en curso -->
+          <div class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700">
+            <label for="bcvRateInput" class="text-xs text-slate-300 whitespace-nowrap font-medium">Tasa BCV Hoy:</label>
+            <input
+              id="bcvRateInput"
+              type="number"
+              step="0.0001"
+              min="0.01"
+              class="w-24 sm:w-28 bg-slate-950 text-emerald-300 font-semibold text-sm px-2 py-1 rounded-lg border border-slate-700 focus:outline-none focus:border-emerald-400 tabular-nums"
+            />
+            <button
+              type="button"
+              onclick="fetchBCVRate(true)"
+              title="Actualizar tasa desde BCV"
+              class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-white transition min-h-[34px]"
+            >
+              ↻
+            </button>
+          </div>
+
+          <!-- Selector Claro / Oscuro Desktop -->
+          <button
+            type="button"
+            onclick="toggleThemeMode()"
+            class="hidden lg:inline-flex items-center px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold transition min-h-[38px]"
+          >
+            <span class="theme-label">🌙 Modo Oscuro</span>
+          </button>
+
+          <!-- Conmutador de Totales Desktop -->
+          <div class="hidden lg:flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700">
+            <button type="button" data-total-mode="USD" onclick="setTotalCurrency('USD')" class="total-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-600 text-white">
+              Totales USD ($)
+            </button>
+            <button type="button" data-total-mode="BS" onclick="setTotalCurrency('BS')" class="total-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">
+              Totales Bs.
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onclick="openJournalModal()"
+            class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold transition min-h-[38px]"
+          >
+            Histórico
+          </button>
+          <button
+            type="button"
+            onclick="exportToExcel()"
+            class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition min-h-[38px]"
+          >
+            Excel (.xlsx)
+          </button>
+          <button
+            type="button"
+            onclick="logoutUser()"
+            class="px-3 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white text-xs sm:text-sm font-semibold transition min-h-[38px]"
+          >
+            Salir
+          </button>
+        </div>
+      </div>
+
+      <!-- Navegación de Módulos -->
+      <div class="bg-slate-950/70 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 flex flex-wrap items-center justify-between gap-2 py-2">
+          <div class="flex gap-2 flex-1 sm:flex-initial">
+            <button
+              type="button"
+              id="tabBtnLedger"
+              onclick="switchTab('ledger')"
+              class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition min-h-[42px] bg-blue-600 text-white"
+            >
+              Libro Diario y Balance
+            </button>
+            <button
+              type="button"
+              id="tabBtnSchedule"
+              onclick="switchTab('schedule')"
+              class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition min-h-[42px] bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
+            >
+              Calendario de Pagos
+            </button>
+          </div>
+          <span id="cloudSyncStatus" class="text-[11px] text-slate-400">Listo</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-6">
+      <!-- ==================== MÓDULO 1: LIBRO DIARIO Y BALANCE ==================== -->
+      <section id="viewLedger" class="space-y-6">
+        <!-- SECCIÓN SUPERIOR: REGISTRO DE INGRESOS/EGRESOS A LA IZQUIERDA · TOTALES Y "POR PAGAR" A LA DERECHA -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Formulario de Registro (Columna Izquierda) -->
+          <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">Registrar en Libro Diario</h2>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">Ingresos anclan su moneda</span>
+            </div>
+
+            <form id="txForm" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Tipo de Movimiento</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    id="btnTypeIngreso"
+                    onclick="setTxType('ingreso')"
+                    class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold border-2 border-emerald-600 bg-emerald-600 text-white transition min-h-[42px]"
+                  >
+                    Ingreso (Debe)
+                  </button>
+                  <button
+                    type="button"
+                    id="btnTypeEgreso"
+                    onclick="setTxType('egreso')"
+                    class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-rose-300 transition min-h-[42px]"
+                  >
+                    Egreso (Haber)
+                  </button>
+                </div>
+                <input type="hidden" id="txType" value="ingreso" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="txCurrency" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Moneda del Monto</label>
+                  <select
+                    id="txCurrency"
+                    onchange="updateTxPreview()"
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-500 min-h-[42px]"
+                  >
+                    <option value="USD">Dólares (USD $)</option>
+                    <option value="BS">Bolívares (Bs.)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="txDate" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Fecha</label>
+                  <input
+                    id="txDate"
+                    type="date"
+                    required
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:border-blue-500 min-h-[42px]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label for="txConcept" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Concepto</label>
+                <input
+                  id="txConcept"
+                  type="text"
+                  required
+                  placeholder="Ej. Venta, abono, pago de servicio..."
+                  class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:border-blue-500 min-h-[42px]"
+                />
+              </div>
+
+              <div>
+                <label for="txRate" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Tasa de Referencia / Registro (Bs./USD)
+                </label>
+                <input
+                  id="txRate"
+                  type="number"
+                  step="0.0001"
+                  min="0.01"
+                  required
+                  oninput="updateTxPreview()"
+                  class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-500 tabular-nums min-h-[42px]"
+                />
+                <p id="txRateAnchorNote" class="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400">
+                  En ingresos se mantiene el monto en su moneda y la otra moneda se recalcula a la tasa BCV del día.
+                </p>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="txAmountExpr" class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Monto o cálculo (ej. 10 o 50+25)
+                  </label>
+                  <button
+                    type="button"
+                    onclick="toggleCalcDrawer()"
+                    class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                  >
+                    <span>🧮 Calculadora</span>
+                  </button>
+                </div>
+                <div class="flex gap-2">
+                  <input
+                    id="txAmountExpr"
+                    type="text"
+                    inputmode="decimal"
+                    required
+                    placeholder="0.00"
+                    oninput="updateTxPreview()"
+                    class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-base font-bold focus:outline-none focus:border-blue-500 tabular-nums min-h-[42px]"
+                  />
+                  <button
+                    type="button"
+                    onclick="toggleCalcDrawer()"
+                    class="px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 font-bold text-sm transition min-h-[42px]"
+                    title="Abrir calculadora integrada"
+                  >
+                    +/-
+                  </button>
+                </div>
+                <p id="txEvalHint" class="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">Valor evaluado: 0.00</p>
+              </div>
+
+              <!-- Panel Calculadora Integrada -->
+              <div id="calcDrawer" class="hidden bg-slate-900 text-white rounded-2xl p-3 space-y-2 border border-slate-700">
+                <div class="flex items-center justify-between text-xs text-slate-400">
+                  <span>Calculadora</span>
+                  <button type="button" onclick="toggleCalcDrawer()" class="text-slate-300 hover:text-white">Cerrar ✕</button>
+                </div>
+                <input
+                  id="calcDisplay"
+                  type="text"
+                  readonly
+                  value="0"
+                  class="w-full bg-slate-950 text-right text-lg font-bold text-emerald-400 px-3 py-1.5 rounded-xl border border-slate-800 tabular-nums"
+                />
+                <div class="grid grid-cols-4 gap-1.5 text-xs sm:text-sm font-semibold">
+                  <button type="button" onclick="calcClear()" class="py-2 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white min-h-[38px]">C</button>
+                  <button type="button" onclick="calcBackspace()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">⌫</button>
+                  <button type="button" onclick="calcAppend('%')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">%</button>
+                  <button type="button" onclick="calcAppend('/')" class="py-2 rounded-xl bg-blue-600 hover:bg-blue-500 min-h-[38px]">÷</button>
+
+                  <button type="button" onclick="calcAppend('7')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">7</button>
+                  <button type="button" onclick="calcAppend('8')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">8</button>
+                  <button type="button" onclick="calcAppend('9')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">9</button>
+                  <button type="button" onclick="calcAppend('*')" class="py-2 rounded-xl bg-blue-600 hover:bg-blue-500 min-h-[38px]">×</button>
+
+                  <button type="button" onclick="calcAppend('4')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">4</button>
+                  <button type="button" onclick="calcAppend('5')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">5</button>
+                  <button type="button" onclick="calcAppend('6')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">6</button>
+                  <button type="button" onclick="calcAppend('-')" class="py-2 rounded-xl bg-blue-600 hover:bg-blue-500 min-h-[38px]">−</button>
+
+                  <button type="button" onclick="calcAppend('1')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">1</button>
+                  <button type="button" onclick="calcAppend('2')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">2</button>
+                  <button type="button" onclick="calcAppend('3')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">3</button>
+                  <button type="button" onclick="calcAppend('+')" class="py-2 rounded-xl bg-blue-600 hover:bg-blue-500 min-h-[38px]">+</button>
+
+                  <button type="button" onclick="calcAppend('0')" class="col-span-2 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">0</button>
+                  <button type="button" onclick="calcAppend('.')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 min-h-[38px]">.</button>
+                  <button type="button" onclick="calcSolve()" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white min-h-[38px]">=</button>
+                </div>
+                <button
+                  type="button"
+                  onclick="applyCalcToAmount()"
+                  class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition min-h-[38px]"
+                >
+                  Usar resultado en el monto
+                </button>
+              </div>
+
+              <div class="bg-slate-50 dark:bg-slate-950 rounded-xl p-3 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">Anclado / Principal</p>
+                  <p id="txPreviewMain" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white tabular-nums">$0.00</p>
+                </div>
+                <div class="text-right">
+                  <p class="text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">Equivalente Calculado</p>
+                  <p id="txPreviewBs" class="text-xs sm:text-sm font-bold text-blue-700 dark:text-blue-400 tabular-nums">Bs. 0,00</p>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                class="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white font-bold text-sm shadow transition min-h-[44px]"
+              >
+                Guardar Movimiento
+              </button>
+            </form>
+          </div>
+
+          <!-- Columna Derecha: Tarjetas de Totales arriba y "Por pagar" justo debajo -->
+          <div class="lg:col-span-7 space-y-6">
+            <!-- Tarjetas de Totales -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 border-l-4 border-l-emerald-500">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Ingresos (Debe)</span>
+                  <span id="badgeCurrencyDebe" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">USD</span>
+                </div>
+                <p id="summaryDebe" class="mt-2 text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">$0.00</p>
+                <p id="summaryDebeSecondary" class="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">En Bs.: 0,00</p>
+              </div>
+
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 border-l-4 border-l-rose-500">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Egresos (Haber)</span>
+                  <span id="badgeCurrencyHaber" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300">USD</span>
+                </div>
+                <p id="summaryHaber" class="mt-2 text-2xl sm:text-3xl font-bold text-rose-600 dark:text-rose-400 tabular-nums">$0.00</p>
+                <p id="summaryHaberSecondary" class="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">En Bs.: 0,00</p>
+              </div>
+
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 border-l-4 border-l-blue-600">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Saldo / Balance Neto</span>
+                  <span id="badgeCurrencySaldo" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300">USD</span>
+                </div>
+                <p id="summarySaldo" class="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tabular-nums">$0.00</p>
+                <p id="summarySaldoSecondary" class="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">Debe menos Haber</p>
+              </div>
+            </div>
+
+            <!-- ESPACIO POR PAGAR (QUINCENA EN CURSO) UBICADO DEBAJO DE LOS TOTALES -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 shadow-sm border border-amber-300/80 dark:border-amber-700/60 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Por pagar</h2>
+                    <span id="mainPendingPeriodLabel" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300"></span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Pagos pendientes de la quincena en curso · Toca un pago para registrar tasa del día y monto pagado
+                  </p>
+                </div>
+                <span id="mainPendingBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 self-start sm:self-auto shrink-0">
+                  0 pendiente(s)
+                </span>
+              </div>
+
+              <div id="mainPendingPaymentsList" class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[340px] overflow-y-auto custom-scroll pr-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RELACIÓN DE SALDOS DEBE Y HABER POR QUINCENA (INCLUYE INGRESOS Y EGRESOS REGISTRADOS) -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Relación Debe y Haber por Quincena</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Calcula el ingreso de quincena, los ingresos registrados en la quincena (Debe) y los egresos/pagos (Haber).
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select
+                id="ledgerQMonth"
+                onchange="renderQuincenaBalanceSection()"
+                class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:border-blue-500 min-h-[40px]"
+              >
+                <option value="0">Enero</option>
+                <option value="1">Febrero</option>
+                <option value="2">Marzo</option>
+                <option value="3">Abril</option>
+                <option value="4">Mayo</option>
+                <option value="5">Junio</option>
+                <option value="6">Julio</option>
+                <option value="7">Agosto</option>
+                <option value="8">Septiembre</option>
+                <option value="9">Octubre</option>
+                <option value="10">Noviembre</option>
+                <option value="11">Diciembre</option>
+              </select>
+              <input
+                id="ledgerQYear"
+                type="number"
+                min="2020"
+                max="2099"
+                onchange="renderQuincenaBalanceSection()"
+                class="w-24 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:border-blue-500 tabular-nums min-h-[40px]"
+              />
+              <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  id="ledgerBtnQ1"
+                  onclick="setLedgerQuincena(1)"
+                  class="px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[36px] bg-blue-600 text-white"
+                >
+                  1ª Quincena
+                </button>
+                <button
+                  type="button"
+                  id="ledgerBtnQ2"
+                  onclick="setLedgerQuincena(2)"
+                  class="px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[36px] text-slate-700 dark:text-slate-300"
+                >
+                  2ª Quincena
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div class="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 p-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase text-emerald-800 dark:text-emerald-300">Debe Quincena (Ingresos)</span>
+                <span id="lqStatusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+              </div>
+              <p id="lqDebeUsd" class="mt-1.5 text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">$0.00</p>
+              <p id="lqDebeBs" class="text-xs text-emerald-900/80 dark:text-emerald-300/80 tabular-nums">Bs. 0,00</p>
+            </div>
+
+            <div class="rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 p-3.5">
+              <span class="text-xs font-bold uppercase text-rose-800 dark:text-rose-300">Haber Quincena (Egresos)</span>
+              <p id="lqHaberUsd" class="mt-1.5 text-xl font-bold text-rose-700 dark:text-rose-400 tabular-nums">$0.00</p>
+              <p id="lqHaberBs" class="text-xs text-rose-900/80 dark:text-rose-300/80 tabular-nums">Bs. 0,00</p>
+            </div>
+
+            <div class="rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 p-3.5">
+              <span class="text-xs font-bold uppercase text-blue-800 dark:text-blue-300">Saldo Neto Quincena</span>
+              <p id="lqSaldoUsd" class="mt-1.5 text-xl font-bold text-blue-800 dark:text-blue-300 tabular-nums">$0.00</p>
+              <p id="lqSaldoBs" class="text-xs text-blue-900/80 dark:text-blue-200/80 tabular-nums">Bs. 0,00</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            <div class="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-white dark:bg-slate-950/50 overflow-hidden">
+              <div class="bg-emerald-700/10 dark:bg-emerald-900/30 border-b border-emerald-200 dark:border-emerald-800/60 px-3.5 py-2 flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-emerald-900 dark:text-emerald-300">Detalle Debe (Ingresos Quincena)</span>
+                <span id="lqIncomeCount" class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">0</span>
+              </div>
+              <div id="lqIncomeItems" class="divide-y divide-emerald-100 dark:divide-emerald-900/40 max-h-48 overflow-y-auto custom-scroll"></div>
+            </div>
+
+            <div class="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-white dark:bg-slate-950/50 overflow-hidden">
+              <div class="bg-rose-700/10 dark:bg-rose-900/30 border-b border-rose-200 dark:border-rose-800/60 px-3.5 py-2 flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-rose-900 dark:text-rose-300">Detalle Haber (Egresos Quincena)</span>
+                <span id="lqExpenseCount" class="text-[11px] font-semibold text-rose-800 dark:text-rose-300">0</span>
+              </div>
+              <div id="lqExpenseItems" class="divide-y divide-rose-100 dark:divide-rose-900/40 max-h-48 overflow-y-auto custom-scroll"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla de Doble Columna: Debe (Ingresos) y Haber (Egresos) -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Libro Mayor — Debe y Haber</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Ingresos anclados en su moneda · Equivalentes recalculados a tasa BCV del día</p>
+            </div>
+            <input
+              id="ledgerSearch"
+              type="text"
+              oninput="renderLedger()"
+              placeholder="Buscar concepto..."
+              class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:border-blue-500 min-h-[40px] w-full sm:w-56"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 overflow-hidden">
+              <div class="bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-between">
+                <span class="font-bold text-sm">DEBE (Ingresos)</span>
+                <span id="colDebeTotal" class="text-xs font-bold tabular-nums">$0.00</span>
+              </div>
+              <div id="debeList" class="divide-y divide-emerald-100 dark:divide-emerald-900/40 max-h-[430px] overflow-y-auto custom-scroll"></div>
+            </div>
+
+            <div class="rounded-2xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 overflow-hidden">
+              <div class="bg-rose-600 text-white px-4 py-2.5 flex items-center justify-between">
+                <span class="font-bold text-sm">HABER (Egresos)</span>
+                <span id="colHaberTotal" class="text-xs font-bold tabular-nums">$0.00</span>
+              </div>
+              <div id="haberList" class="divide-y divide-rose-100 dark:divide-rose-900/40 max-h-[430px] overflow-y-auto custom-scroll"></div>
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">
+            <span id="txCountLabel">0 movimientos registrados</span>
+            <button type="button" onclick="clearAllData()" class="text-rose-600 dark:text-rose-400 hover:underline font-semibold">
+              Borrar todos los datos
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MÓDULO 2: CALENDARIO DE PAGOS ==================== -->
+      <section id="viewSchedule" class="hidden space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-800 space-y-5">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Calendario de Pagos Quincenal</h2>
+              <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                1ª Quincena: del 15 al último día del mes · 2ª Quincena: del último día del mes al 14 del mes siguiente
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <select
+                id="schedMonth"
+                onchange="onSchedulePeriodChange()"
+                class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-blue-500 min-h-[44px]"
+              >
+                <option value="0">Enero</option>
+                <option value="1">Febrero</option>
+                <option value="2">Marzo</option>
+                <option value="3">Abril</option>
+                <option value="4">Mayo</option>
+                <option value="5">Junio</option>
+                <option value="6">Julio</option>
+                <option value="7">Agosto</option>
+                <option value="8">Septiembre</option>
+                <option value="9">Octubre</option>
+                <option value="10">Noviembre</option>
+                <option value="11">Diciembre</option>
+              </select>
+
+              <input
+                id="schedYear"
+                type="number"
+                min="2020"
+                max="2099"
+                onchange="onSchedulePeriodChange()"
+                class="w-24 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-blue-500 tabular-nums min-h-[44px]"
+              />
+
+              <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  id="btnQ1"
+                  onclick="setQuincena(1)"
+                  class="px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition min-h-[38px] bg-blue-600 text-white"
+                >
+                  1ª Quincena (Día 15)
+                </button>
+                <button
+                  type="button"
+                  id="btnQ2"
+                  onclick="setQuincena(2)"
+                  class="px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition min-h-[38px] text-slate-700 dark:text-slate-300"
+                >
+                  2ª Quincena (Fin de mes)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Configuración de Salario Base y Deducciones para la Quincena -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div>
+              <label for="qSalaryBase" class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">
+                Salario Base Quincena (USD)
+              </label>
+              <input
+                id="qSalaryBase"
+                type="number"
+                step="0.01"
+                min="0"
+                oninput="saveQuincenaBudget()"
+                placeholder="0.00"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-base font-bold text-emerald-700 dark:text-emerald-400 focus:outline-none focus:border-emerald-500 tabular-nums min-h-[44px]"
+              />
+              <p id="qSalaryBsHint" class="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">Equivalente: Bs. 0,00</p>
+            </div>
+
+            <div>
+              <label for="qDeductionsUsd" class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">
+                Deducciones (USD)
+              </label>
+              <input
+                id="qDeductionsUsd"
+                type="number"
+                step="0.01"
+                min="0"
+                oninput="saveQuincenaBudget()"
+                placeholder="0.00"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-base font-bold text-rose-700 dark:text-rose-400 focus:outline-none focus:border-rose-500 tabular-nums min-h-[44px]"
+              />
+              <p id="qDeductionsBsHint" class="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">Equivalente: Bs. 0,00</p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
+              <span class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Disponible Neto Quincena</span>
+              <div>
+                <p id="qAvailableUsd" class="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">$0.00</p>
+                <p id="qAvailableBs" class="text-xs font-semibold text-blue-700 dark:text-blue-400 tabular-nums">Bs. 0,00</p>
+              </div>
+              <p id="qScheduledSumHint" class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">Pagos programados: $0.00</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-5 bg-slate-50/70 dark:bg-slate-950/60 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 space-y-4">
+              <h3 class="text-base font-bold text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 pb-2">
+                Agregar Pago a la Quincena
+              </h3>
+
+              <form id="schedForm" class="space-y-3.5">
+                <div>
+                  <label for="schedConcept" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Concepto</label>
+                  <input
+                    id="schedConcept"
+                    type="text"
+                    required
+                    placeholder="Ej. Alquiler, internet, comida, servicio..."
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 min-h-[44px]"
+                  />
+                </div>
+
+                <div>
+                  <label for="schedDate" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Fecha de Pago Correlativa
+                  </label>
+                  <input
+                    id="schedDate"
+                    type="date"
+                    required
+                    onchange="syncQuincenaWithDate()"
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 min-h-[44px]"
+                  />
+                  <p id="schedDateQuincenaBadge" class="mt-1 text-xs font-semibold text-blue-700 dark:text-blue-400"></p>
+                </div>
+
+                <div>
+                  <label for="schedCustomRate" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Tasa Personalizada (Bs. por USD)
+                  </label>
+                  <input
+                    id="schedCustomRate"
+                    type="number"
+                    step="0.0001"
+                    min="0.01"
+                    required
+                    oninput="convertFromUsd()"
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-blue-500 tabular-nums min-h-[44px]"
+                  />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="schedAmountUsd" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Monto (USD $)</label>
+                    <input
+                      id="schedAmountUsd"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      required
+                      oninput="convertFromUsd()"
+                      placeholder="0.00"
+                      class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-base font-bold focus:outline-none focus:border-blue-500 tabular-nums min-h-[44px]"
+                    />
+                  </div>
+
+                  <div>
+                    <label for="schedAmountBs" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Monto (Bs.)</label>
+                    <input
+                      id="schedAmountBs"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      required
+                      oninput="convertFromBs()"
+                      placeholder="0.00"
+                      class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-base font-bold text-blue-800 dark:text-blue-400 focus:outline-none focus:border-blue-500 tabular-nums min-h-[44px]"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow transition min-h-[46px]"
+                >
+                  Añadir Pago a la Lista
+                </button>
+              </form>
+            </div>
+
+            <div class="lg:col-span-7 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 id="qListTitle" class="text-base font-bold text-slate-900 dark:text-white">Pagos de la Quincena</h3>
+                <span id="qListCount" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">0 pagos</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Al marcar como "Pagado" con tasa del día y monto, se registra como egreso (Haber) en esa quincena.</p>
+
+              <div id="qPaymentsList" class="space-y-2.5 max-h-[500px] overflow-y-auto custom-scroll pr-1"></div>
+            </div>
+          </div>
+
+          <!-- Apartado Inferior: Próxima Quincena -->
+          <div class="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 id="nextQTitle" class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Próxima Quincena</h3>
+                <p id="nextQTodayInfo" class="text-xs text-slate-500 dark:text-slate-400">Siguiente a la quincena en curso · Toca un recuadro para alternar entre "Por pagar" y "Pagado"</p>
+              </div>
+              <span id="nextQBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 self-start sm:self-auto">
+                0 pagos
+              </span>
+            </div>
+
+            <div id="nextQBoxes" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: LIQUIDAR PAGO ==================== -->
+  <div id="settlePaymentModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-xs p-3 sm:p-6 flex items-center justify-center overflow-y-auto">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-auto">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold">Registrar Pago Realizado</h3>
+          <p id="settleConceptSubtitle" class="text-xs text-emerald-300 truncate max-w-[270px]"></p>
+        </div>
+        <button
+          type="button"
+          onclick="closeSettleModal()"
+          class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold transition"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form id="settlePaymentForm" class="p-5 space-y-4">
+        <div class="bg-slate-50 dark:bg-slate-950 rounded-xl p-3 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+          <span class="text-slate-500 dark:text-slate-400 font-medium">Monto programado inicial:</span>
+          <span id="settlePlannedInfo" class="font-bold text-slate-800 dark:text-slate-200 tabular-nums">$0.00</span>
+        </div>
+
+        <div>
+          <label for="settleRate" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            Tasa de Pago del Día (Bs. por USD)
+          </label>
+          <input
+            id="settleRate"
+            type="number"
+            step="0.0001"
+            min="0.01"
+            required
+            oninput="onSettleRateChange()"
+            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm font-bold focus:outline-none focus:border-emerald-500 tabular-nums min-h-[44px]"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="settlePaidBs" class="block text-xs font-semibold text-blue-800 dark:text-blue-300 mb-1">
+              Cantidad Pagada (Bs.)
+            </label>
+            <input
+              id="settlePaidBs"
+              type="number"
+              step="0.01"
+              min="0.01"
+              required
+              oninput="onSettleBsChange()"
+              placeholder="0.00"
+              class="w-full rounded-xl border border-blue-300 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/30 px-3 py-2.5 text-base font-bold text-blue-900 dark:text-blue-200 focus:outline-none focus:border-blue-600 tabular-nums min-h-[44px]"
+            />
+          </div>
+
+          <div>
+            <label for="settlePaidUsd" class="block text-xs font-semibold text-emerald-800 dark:text-emerald-300 mb-1">
+              Dólares Pagados (USD $)
+            </label>
+            <input
+              id="settlePaidUsd"
+              type="number"
+              step="0.01"
+              min="0.01"
+              required
+              oninput="onSettleUsdChange()"
+              placeholder="0.00"
+              class="w-full rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/30 px-3 py-2.5 text-base font-bold text-emerald-900 dark:text-emerald-200 focus:outline-none focus:border-emerald-600 tabular-nums min-h-[44px]"
+            />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 pt-1">
+          <button
+            type="button"
+            onclick="closeSettleModal()"
+            class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm transition min-h-[44px]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow transition min-h-[44px]"
+          >
+            Marcar como Pagado
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: HISTÓRICO DE LIBRO DIARIO ==================== -->
+  <div id="journalModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto">
+    <div class="max-w-6xl mx-auto bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-4">
+      <div class="bg-slate-900 text-white px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold">Histórico de Libro Diario</h3>
+          <p class="text-xs text-slate-400">Detalle cronológico con Debe, Haber y Saldo Acumulado en USD y Bs.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="exportToExcel()"
+            class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm font-semibold transition min-h-[38px]"
+          >
+            Exportar .xlsx
+          </button>
+          <button
+            type="button"
+            onclick="closeJournalModal()"
+            class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold transition min-h-[38px]"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Desde</label>
+          <input id="filterFrom" type="date" onchange="renderJournalModal()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm min-h-[40px]" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Hasta</label>
+          <input id="filterTo" type="date" onchange="renderJournalModal()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm min-h-[40px]" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Tipo</label>
+          <select id="filterType" onchange="renderJournalModal()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm min-h-[40px]">
+            <option value="ALL">Todos</option>
+            <option value="ingreso">Solo Ingresos (Debe)</option>
+            <option value="egreso">Solo Egresos (Haber)</option>
+          </select>
+        </div>
+        <div class="flex items-end">
+          <button
+            type="button"
+            onclick="resetJournalFilters()"
+            class="w-full py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold transition min-h-[40px]"
+          >
+            Limpiar Filtros
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-[60vh] custom-scroll">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
+          <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 sticky top-0 border-b border-slate-200 dark:border-slate-700">
+            <tr>
+              <th class="py-3 px-3 font-bold">#</th>
+              <th class="py-3 px-3 font-bold">Fecha</th>
+              <th class="py-3 px-3 font-bold">Concepto</th>
+              <th class="py-3 px-3 font-bold text-right">Tasa</th>
+              <th class="py-3 px-3 font-bold text-right text-emerald-700 dark:text-emerald-400">Debe (USD)</th>
+              <th class="py-3 px-3 font-bold text-right text-rose-700 dark:text-rose-400">Haber (USD)</th>
+              <th class="py-3 px-3 font-bold text-right text-blue-800 dark:text-blue-300">Saldo (USD)</th>
+              <th class="py-3 px-3 font-bold text-right text-emerald-700 dark:text-emerald-400">Debe (Bs.)</th>
+              <th class="py-3 px-3 font-bold text-right text-rose-700 dark:text-rose-400">Haber (Bs.)</th>
+              <th class="py-3 px-3 font-bold text-right text-blue-800 dark:text-blue-300">Saldo (Bs.)</th>
+            </tr>
+          </thead>
+          <tbody id="journalTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
+    import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBd-V6rn_lP5TpTwjiJKeU8UiJnzV-JSNY",
+      authDomain: "presu-21ff2.firebaseapp.com",
+      databaseURL: "https://presu-21ff2-default-rtdb.firebaseio.com",
+      projectId: "presu-21ff2",
+      storageBucket: "presu-21ff2.firebasestorage.app",
+      messagingSenderId: "100851133190",
+      appId: "1:100851133190:web:9e29ebd29de33ef726cc87",
+      measurementId: "G-FT73B996PM"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    try { getAnalytics(app); } catch (_) {}
+    const db = getDatabase(app);
+
+    const THEME_KEY = 'presu_theme_mode';
+
+    const state = {
+      username: '',
+      cryptoKey: null,
+      bcvRate: 45.0,
+      totalCurrency: 'USD',
+      activeQuincena: 1,
+      ledgerQuincena: 1,
+      transactions: [],
+      quincenas: {}
+    };
+
+    let authMode = 'login';
+    let pendingSettleTarget = null;
+    let settleLastEdited = 'BS';
+
+    // ==================== TEMA CLARO / OSCURO ====================
+    function applyTheme(mode) {
+      const root = document.documentElement;
+      if (mode === 'dark') root.classList.add('dark');
+      else root.classList.remove('dark');
+      localStorage.setItem(THEME_KEY, mode);
+      document.querySelectorAll('.theme-label').forEach(el => {
+        el.textContent = mode === 'dark' ? '☀️ Claro' : '🌙 Oscuro';
+      });
+    }
+
+    window.toggleThemeMode = function () {
+      const current = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    };
+
+    // ==================== CIFRADO CLIENT-SIDE (PBKDF2 + AES-GCM) ====================
+    function normalizeUserKey(username) {
+      return username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '_');
+    }
+
+    function bytesToBase64(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function base64ToBytes(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    async function deriveAesKey(password, saltBytes) {
+      const enc = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBytes, iterations: 150000, hash: 'SHA-256' },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function hashVerifier(password, saltBytes) {
+      const enc = new TextEncoder();
+      const pwdBytes = enc.encode(password);
+      const data = new Uint8Array(saltBytes.length + pwdBytes.length);
+      data.set(saltBytes, 0);
+      data.set(pwdBytes, saltBytes.length);
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return bytesToBase64(new Uint8Array(digest));
+    }
+
+    async function encryptPayload(obj, key) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encoded = new TextEncoder().encode(JSON.stringify(obj));
+      const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
+      return { iv: bytesToBase64(iv), ct: bytesToBase64(new Uint8Array(cipherBuf)) };
+    }
+
+    async function decryptPayload(encryptedObj, key) {
+      const iv = base64ToBytes(encryptedObj.iv);
+      const ct = base64ToBytes(encryptedObj.ct);
+      const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    }
+
+    // ==================== AUTENTICACIÓN CON USUARIO Y CONTRASEÑA ====================
+    window.setAuthMode = function (mode) {
+      authMode = mode;
+      const tabLogin = document.getElementById('authTabLogin');
+      const tabRegister = document.getElementById('authTabRegister');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      document.getElementById('authFeedback').classList.add('hidden');
+
+      if (mode === 'login') {
+        tabLogin.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-blue-600 text-white';
+        tabRegister.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-700 dark:text-slate-300';
+        submitBtn.textContent = 'Entrar a Presu';
+      } else {
+        tabRegister.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-emerald-600 text-white';
+        tabLogin.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-700 dark:text-slate-300';
+        submitBtn.textContent = 'Crear Cuenta Cifrada';
+      }
+    };
+
+    function showAuthError(msg) {
+      const el = document.getElementById('authFeedback');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    document.getElementById('authForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const rawUser = document.getElementById('authUsername').value.trim();
+      const password = document.getElementById('authPassword').value;
+
+      if (rawUser.length < 2) return showAuthError('Ingresa un nombre de usuario válido (mínimo 2 caracteres).');
+      if (password.length < 4) return showAuthError('Ingresa una contraseña de al menos 4 caracteres.');
+
+      const userId = normalizeUserKey(rawUser);
+      const userRef = ref(db, `presu_users/${userId}`);
+      const btn = document.getElementById('authSubmitBtn');
+      btn.disabled = true;
+
+      try {
+        const snap = await get(userRef);
+
+        if (authMode === 'register') {
+          if (snap.exists()) {
+            showAuthError('Ese nombre de usuario ya existe. Cambia a "Iniciar Sesión".');
+            btn.disabled = false;
+            return;
+          }
+
+          const salt = crypto.getRandomValues(new Uint8Array(16));
+          const verifier = await hashVerifier(password, salt);
+          const key = await deriveAesKey(password, salt);
+
+          const initialData = { bcvRate: 45.0, totalCurrency: 'USD', transactions: [], quincenas: {} };
+          const encrypted = await encryptPayload(initialData, key);
+
+          await set(userRef, {
+            username: rawUser,
+            salt: bytesToBase64(salt),
+            verifier,
+            encryptedData: encrypted,
+            createdAt: Date.now()
+          });
+
+          enterAppWithSession(rawUser, key, initialData);
+        } else {
+          if (!snap.exists()) {
+            showAuthError('Usuario no encontrado. Regístrate primero.');
+            btn.disabled = false;
+            return;
+          }
+
+          const record = snap.val();
+          const salt = base64ToBytes(record.salt);
+          const computedVerifier = await hashVerifier(password, salt);
+          if (computedVerifier !== record.verifier) {
+            showAuthError('Contraseña incorrecta.');
+            btn.disabled = false;
+            return;
+          }
+
+          const key = await deriveAesKey(password, salt);
+          let decrypted = { bcvRate: 45.0, totalCurrency: 'USD', transactions: [], quincenas: {} };
+          if (record.encryptedData?.iv && record.encryptedData?.ct) {
+            decrypted = await decryptPayload(record.encryptedData, key);
+          }
+
+          enterAppWithSession(record.username || rawUser, key, decrypted);
+        }
+      } catch (err) {
+        console.error(err);
+        showAuthError('Error de conexión con Firebase. Verifica tu red o reglas de Realtime Database.');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function enterAppWithSession(username, key, data) {
+      state.username = username;
+      state.cryptoKey = key;
+      state.bcvRate = typeof data.bcvRate === 'number' && data.bcvRate > 0 ? data.bcvRate : 45.0;
+      state.totalCurrency = data.totalCurrency === 'BS' ? 'BS' : 'USD';
+      state.transactions = Array.isArray(data.transactions) ? data.transactions : [];
+      state.quincenas = data.quincenas && typeof data.quincenas === 'object' ? data.quincenas : {};
+
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('activeUserBadge').textContent = `@${state.username}`;
+      document.getElementById('bcvRateInput').value = state.bcvRate;
+      document.getElementById('txRate').value = state.bcvRate;
+      document.getElementById('schedCustomRate').value = state.bcvRate;
+
+      setTotalCurrency(state.totalCurrency);
+      updateTxPreview();
+      renderAll();
+      renderScheduleModule(true);
+      fetchBCVRate(false);
+    }
+
+    window.logoutUser = function () {
+      state.username = '';
+      state.cryptoKey = null;
+      state.transactions = [];
+      state.quincenas = {};
+      document.getElementById('authPassword').value = '';
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+    };
+
+    async function saveCloudData() {
+      const statusEl = document.getElementById('cloudSyncStatus');
+      if (!state.username || !state.cryptoKey) return;
+      if (statusEl) statusEl.textContent = 'Cifrando y guardando...';
+
+      try {
+        const userId = normalizeUserKey(state.username);
+        const payload = {
+          bcvRate: state.bcvRate,
+          totalCurrency: state.totalCurrency,
+          transactions: state.transactions,
+          quincenas: state.quincenas
+        };
+        const encrypted = await encryptPayload(payload, state.cryptoKey);
+        await set(ref(db, `presu_users/${userId}/encryptedData`), encrypted);
+        await set(ref(db, `presu_users/${userId}/updatedAt`), Date.now());
+        if (statusEl) {
+          const t = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+          statusEl.textContent = `Cifrado en nube · ${t}`;
+        }
+      } catch (err) {
+        console.warn('Error al guardar en nube:', err);
+        if (statusEl) statusEl.textContent = 'Error al sincronizar';
+      }
+    }
+
+    // ==================== LÓGICA DE MONEDA ANCLADA EN INGRESOS ====================
+    function computeTxAmounts(tx) {
+      const currentRate = Number(state.bcvRate) || Number(tx.rate) || 1;
+      const orig = Number(tx.originalAmount ?? (tx.currency === 'BS' ? tx.amountBs : tx.amountUsd)) || 0;
+      const cur = tx.currency || 'USD';
+
+      if (tx.type === 'ingreso') {
+        if (cur === 'USD') {
+          return {
+            amountUsd: orig,
+            amountBs: orig * currentRate,
+            effectiveRate: currentRate,
+            anchoredCurrency: 'USD'
+          };
+        } else {
+          return {
+            amountBs: orig,
+            amountUsd: currentRate > 0 ? orig / currentRate : 0,
+            effectiveRate: currentRate,
+            anchoredCurrency: 'BS'
+          };
+        }
+      }
+
+      const savedUsd = Number(tx.amountUsd) || 0;
+      const savedBs = Number(tx.amountBs) || 0;
+      return {
+        amountUsd: savedUsd,
+        amountBs: savedBs,
+        effectiveRate: Number(tx.rate) || currentRate,
+        anchoredCurrency: cur
+      };
+    }
+
+    // ==================== UTILIDADES DE FECHAS Y QUINCENAS ====================
+    function formatUsd(val) {
+      const num = Number(val) || 0;
+      const sign = num < 0 ? '-' : '';
+      return `${sign}$${Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function formatBs(val) {
+      const num = Number(val) || 0;
+      const sign = num < 0 ? '-' : '';
+      return `${sign}Bs. ${Math.abs(num).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function toIsoDate(year, monthIdxZeroBased, day) {
+      const dt = new Date(year, monthIdxZeroBased, day);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function todayISO() {
+      const now = new Date();
+      return toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function lastDayOfMonth(year, monthIdx) {
+      return new Date(year, monthIdx + 1, 0).getDate();
+    }
+
+    function getCorrelativeDate(year, monthIdx, q) {
+      if (q === 1) return toIsoDate(year, monthIdx, 15);
+      return toIsoDate(year, monthIdx, lastDayOfMonth(year, monthIdx));
+    }
+
+    function getQuincenaDateRange(year, monthIdx, q) {
+      const endDay = lastDayOfMonth(year, monthIdx);
+      if (q === 1) {
+        return { start: toIsoDate(year, monthIdx, 15), end: toIsoDate(year, monthIdx, endDay) };
+      }
+      const nextDt = new Date(year, monthIdx + 1, 14);
+      return { start: toIsoDate(year, monthIdx, endDay), end: toIsoDate(nextDt.getFullYear(), nextDt.getMonth(), 14) };
+    }
+
+    function isDateInQuincena(dateStr, year, monthIdx, q) {
+      if (!dateStr) return false;
+      const range = getQuincenaDateRange(year, monthIdx, q);
+      return dateStr >= range.start && dateStr <= range.end;
+    }
+
+    function isQuincenaCurrentlyActive(year, monthIdx, q) {
+      return isDateInQuincena(todayISO(), year, monthIdx, q);
+    }
+
+    function getQuincenaLabel(year, monthIdx, q) {
+      const monthSelect = document.getElementById('schedMonth');
+      const mName = monthSelect?.options[monthIdx]?.text || '';
+      const lastDay = lastDayOfMonth(year, monthIdx);
+      if (q === 1) return `1ª Quincena ${mName} ${year} (15 al ${lastDay} ${mName})`;
+      const nextDt = new Date(year, monthIdx + 1, 1);
+      const nextName = monthSelect?.options[nextDt.getMonth()]?.text || '';
+      return `2ª Quincena ${mName} ${year} (${lastDay} ${mName} al 14 ${nextName})`;
+    }
+
+    function getCurrentActiveQuincenaForDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = dateObj.getMonth();
+      const d = dateObj.getDate();
+      const endDay = lastDayOfMonth(y, m);
+      if (d >= endDay) return { year: y, monthIdx: m, q: 2 };
+      if (d >= 15) return { year: y, monthIdx: m, q: 1 };
+      const prevDt = new Date(y, m - 1, 1);
+      return { year: prevDt.getFullYear(), monthIdx: prevDt.getMonth(), q: 2 };
+    }
+
+    function getNextQuincenaAfterToday() {
+      const current = getCurrentActiveQuincenaForDate(new Date());
+      if (current.q === 2) {
+        const nextDt = new Date(current.year, current.monthIdx + 1, 1);
+        return { year: nextDt.getFullYear(), monthIdx: nextDt.getMonth(), q: 1 };
+      }
+      return { year: current.year, monthIdx: current.monthIdx, q: 2 };
+    }
+
+    function getQuincenaKey(year, monthIdx, q) {
+      return `${year}-${Number(monthIdx)}-Q${q}`;
+    }
+
+    function ensureQuincenaRecord(key) {
+      if (!state.quincenas[key]) {
+        state.quincenas[key] = { salaryUsd: 0, deductionsUsd: 0, payments: [] };
+      }
+      if (!Array.isArray(state.quincenas[key].payments)) {
+        state.quincenas[key].payments = [];
+      }
+      return state.quincenas[key];
+    }
+
+    // ==================== SINCRONIZACIÓN QUINCENA <-> LIBRO DIARIO ====================
+    function getQuincenaLedgerEntries(year, monthIdx, q) {
+      const key = getQuincenaKey(year, monthIdx, q);
+      const rec = ensureQuincenaRecord(key);
+      const inCourse = isQuincenaCurrentlyActive(year, monthIdx, q);
+      const refDate = getCorrelativeDate(year, monthIdx, q);
+      const rate = Number(state.bcvRate) || 1;
+      const qShortLabel = `${q === 1 ? '1ªQ' : '2ªQ'} ${year}-${String(monthIdx + 1).padStart(2, '0')}`;
+
+      const entries = [];
+      const netSalaryUsd = Math.max(0, (Number(rec.salaryUsd) || 0) - (Number(rec.deductionsUsd) || 0));
+      const hasPaidItems = (rec.payments || []).some(p => Boolean(p.paid));
+
+      if (netSalaryUsd > 0 && (inCourse || hasPaidItems)) {
+        entries.push({
+          id: `q_income_${key}`,
+          date: refDate,
+          concept: `Ingreso Quincenal Neto (${qShortLabel})`,
+          type: 'ingreso',
+          currency: 'USD',
+          originalAmount: Number(netSalaryUsd.toFixed(4)),
+          rate: Number(rate.toFixed(4)),
+          amountUsd: Number(netSalaryUsd.toFixed(4)),
+          amountBs: Number((netSalaryUsd * rate).toFixed(4)),
+          source: 'quincena_income'
+        });
+      }
+
+      for (const p of (rec.payments || [])) {
+        if (!p.paid) continue;
+        const paidUsd = typeof p.paidUsd === 'number' ? p.paidUsd : Number(p.amountUsd) || 0;
+        const paidRate = typeof p.paidRate === 'number' ? p.paidRate : Number(p.rate) || rate;
+        const paidBs = typeof p.paidBs === 'number' ? p.paidBs : paidUsd * paidRate;
+
+        entries.push({
+          id: `q_pay_${key}_${p.id}`,
+          date: p.paidDate || p.date || refDate,
+          concept: `${p.concept} (${qShortLabel} · Pagado)`,
+          type: 'egreso',
+          currency: 'USD',
+          originalAmount: Number(paidUsd.toFixed(4)),
+          rate: Number(paidRate.toFixed(4)),
+          amountUsd: Number(paidUsd.toFixed(4)),
+          amountBs: Number(paidBs.toFixed(4)),
+          source: 'quincena_payment'
+        });
+      }
+
+      for (const tx of state.transactions) {
+        if (isDateInQuincena(tx.date, year, monthIdx, q)) {
+          entries.push({
+            ...tx,
+            source: tx.source || 'manual'
+          });
+        }
+      }
+
+      return { inCourse, netSalaryUsd, entries };
+    }
+
+    function getAllSyncedQuincenaEntries() {
+      const all = [];
+      for (const key of Object.keys(state.quincenas)) {
+        const match = key.match(/^(\d+)-(\d+)-Q([12])$/);
+        if (!match) continue;
+        const year = parseInt(match[1], 10);
+        const monthIdx = parseInt(match[2], 10);
+        const q = parseInt(match[3], 10);
+        const { entries } = getQuincenaLedgerEntries(year, monthIdx, q);
+        for (const e of entries) {
+          if (e.source === 'quincena_income' || e.source === 'quincena_payment') {
+            all.push(e);
+          }
+        }
+      }
+      return all;
+    }
+
+    function getCombinedTransactions() {
+      return [...state.transactions, ...getAllSyncedQuincenaEntries()];
+    }
+
+    // ==================== TASA BCV Y UI GENERAL ====================
+    window.fetchBCVRate = async function (manual = false) {
+      const statusEl = document.getElementById('bcvStatus');
+      if (manual) statusEl.textContent = 'Actualizando tasa BCV...';
+
+      const endpoints = [
+        'https://ve.dolarapi.com/v1/dolares/oficial',
+        'https://pydolarve.org/api/v1/dollar?page=bcv'
+      ];
+
+      for (const url of endpoints) {
+        try {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) continue;
+          const data = await res.json();
+          let rate = null;
+          if (typeof data?.promedio === 'number' && data.promedio > 0) rate = data.promedio;
+          else if (typeof data?.monitors?.usd?.price === 'number' && data.monitors.usd.price > 0) rate = data.monitors.usd.price;
+          else if (typeof data?.price === 'number' && data.price > 0) rate = data.price;
+
+          if (rate) {
+            state.bcvRate = Number(rate.toFixed(4));
+            document.getElementById('bcvRateInput').value = state.bcvRate;
+            const txRateEl = document.getElementById('txRate');
+            if (!txRateEl.dataset.userEdited) txRateEl.value = state.bcvRate;
+            const schedRateEl = document.getElementById('schedCustomRate');
+            if (!schedRateEl.dataset.userEdited) {
+              schedRateEl.value = state.bcvRate;
+              convertFromUsd();
+            }
+            const timeStr = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+            statusEl.textContent = `Tasa BCV hoy: Bs. ${state.bcvRate.toFixed(2)} · ${timeStr}`;
+            await saveCloudData();
+            updateTxPreview();
+            renderAll();
+            return;
+          }
+        } catch (_) {}
+      }
+
+      document.getElementById('bcvRateInput').value = state.bcvRate;
+      statusEl.textContent = `Tasa BCV hoy: Bs. ${state.bcvRate.toFixed(2)}`;
+    };
+
+    window.setTotalCurrency = function (mode) {
+      state.totalCurrency = mode;
+      document.querySelectorAll('.total-mode-btn').forEach(btn => {
+        const active = btn.dataset.totalMode === mode;
+        btn.className = `total-mode-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition min-h-[34px] ${
+          active ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:text-white'
+        }`;
+      });
+      renderSummary();
+    };
+
+    window.switchTab = function (tab) {
+      const viewLedger = document.getElementById('viewLedger');
+      const viewSchedule = document.getElementById('viewSchedule');
+      const tabLedger = document.getElementById('tabBtnLedger');
+      const tabSchedule = document.getElementById('tabBtnSchedule');
+
+      if (tab === 'ledger') {
+        viewLedger.classList.remove('hidden');
+        viewSchedule.classList.add('hidden');
+        tabLedger.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition min-h-[42px] bg-blue-600 text-white';
+        tabSchedule.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition min-h-[42px] bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white';
+        renderAll();
+      } else {
+        viewSchedule.classList.remove('hidden');
+        viewLedger.classList.add('hidden');
+        tabSchedule.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition min-h-[42px] bg-blue-600 text-white';
+        tabLedger.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition min-h-[42px] bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white';
+        renderScheduleModule(true);
+      }
+    };
+
+    // ==================== OPERACIONES Y CALCULADORA ====================
+    window.setTxType = function (type) {
+      document.getElementById('txType').value = type;
+      const btnIngreso = document.getElementById('btnTypeIngreso');
+      const btnEgreso = document.getElementById('btnTypeEgreso');
+      if (type === 'ingreso') {
+        btnIngreso.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold border-2 border-emerald-600 bg-emerald-600 text-white transition min-h-[42px]';
+        btnEgreso.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-rose-300 transition min-h-[42px]';
+      } else {
+        btnEgreso.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold border-2 border-rose-600 bg-rose-600 text-white transition min-h-[42px]';
+        btnIngreso.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-emerald-300 transition min-h-[42px]';
+      }
+      updateTxPreview();
+    };
+
+    function evaluateMathExpression(expr) {
+      if (typeof expr !== 'string') return 0;
+      const cleaned = expr.trim().replace(/,/g, '.').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+      if (!cleaned) return 0;
+      if (!/^[0-9+\-*/().%\s]+$/.test(cleaned)) return NaN;
+      try {
+        const result = Function(`"use strict"; return (${cleaned});`)();
+        return typeof result === 'number' && Number.isFinite(result) ? result : NaN;
+      } catch (_) {
+        return NaN;
+      }
+    }
+
+    window.updateTxPreview = function () {
+      const type = document.getElementById('txType').value;
+      const exprVal = document.getElementById('txAmountExpr').value;
+      const evaluated = evaluateMathExpression(exprVal);
+      const currency = document.getElementById('txCurrency').value;
+      const inputRate = parseFloat(document.getElementById('txRate').value) || state.bcvRate || 1;
+      const todayRate = Number(state.bcvRate) || inputRate || 1;
+      const calcRate = type === 'ingreso' ? todayRate : inputRate;
+
+      const hintEl = document.getElementById('txEvalHint');
+      const mainEl = document.getElementById('txPreviewMain');
+      const bsEl = document.getElementById('txPreviewBs');
+
+      if (Number.isNaN(evaluated)) {
+        hintEl.textContent = 'Expresión inválida';
+        hintEl.className = 'mt-1 text-xs text-rose-600 font-semibold';
+        mainEl.textContent = '$0.00';
+        bsEl.textContent = 'Bs. 0,00';
+        return;
+      }
+
+      hintEl.textContent = `Valor evaluado: ${evaluated.toLocaleString('en-US', { maximumFractionDigits: 4 })}`;
+      hintEl.className = 'mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums';
+
+      if (currency === 'USD') {
+        const usd = evaluated;
+        const bs = evaluated * calcRate;
+        mainEl.textContent = `${formatUsd(usd)} (Anclado)`;
+        bsEl.textContent = formatBs(bs);
+      } else {
+        const bs = evaluated;
+        const usd = calcRate > 0 ? evaluated / calcRate : 0;
+        mainEl.textContent = `${formatBs(bs)} (Anclado)`;
+        bsEl.textContent = formatUsd(usd);
+      }
+    };
+
+    window.toggleCalcDrawer = function () {
+      const drawer = document.getElementById('calcDrawer');
+      drawer.classList.toggle('hidden');
+      const currentAmount = evaluateMathExpression(document.getElementById('txAmountExpr').value);
+      if (!Number.isNaN(currentAmount) && currentAmount !== 0) {
+        document.getElementById('calcDisplay').value = String(currentAmount);
+      }
+    };
+
+    window.calcAppend = function (token) {
+      const disp = document.getElementById('calcDisplay');
+      if (disp.value === '0' && !['+', '-', '*', '/', '.', '%'].includes(token)) disp.value = token;
+      else disp.value += token;
+    };
+
+    window.calcClear = function () { document.getElementById('calcDisplay').value = '0'; };
+
+    window.calcBackspace = function () {
+      const disp = document.getElementById('calcDisplay');
+      disp.value = disp.value.length > 1 ? disp.value.slice(0, -1) : '0';
+    };
+
+    window.calcSolve = function () {
+      const disp = document.getElementById('calcDisplay');
+      const val = evaluateMathExpression(disp.value);
+      disp.value = !Number.isNaN(val) ? String(Number(val.toFixed(6))) : 'Error';
+    };
+
+    window.applyCalcToAmount = function () {
+      const disp = document.getElementById('calcDisplay');
+      let val = evaluateMathExpression(disp.value);
+      if (Number.isNaN(val)) {
+        window.calcSolve();
+        val = evaluateMathExpression(disp.value);
+      }
+      if (!Number.isNaN(val)) {
+        document.getElementById('txAmountExpr').value = String(Number(val.toFixed(2)));
+        window.updateTxPreview();
+        document.getElementById('calcDrawer').classList.add('hidden');
+      }
+    };
+
+    document.getElementById('txForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const type = document.getElementById('txType').value;
+      const currency = document.getElementById('txCurrency').value;
+      const date = document.getElementById('txDate').value || todayISO();
+      const concept = document.getElementById('txConcept').value.trim();
+      const rate = parseFloat(document.getElementById('txRate').value) || state.bcvRate || 1;
+      const rawVal = evaluateMathExpression(document.getElementById('txAmountExpr').value);
+
+      if (!concept || Number.isNaN(rawVal) || rawVal <= 0 || !rate || rate <= 0) {
+        alert('Verifica el concepto, una tasa válida y un monto mayor a cero.');
+        return;
+      }
+
+      const amountUsd = currency === 'USD' ? rawVal : rawVal / rate;
+      const amountBs = currency === 'BS' ? rawVal : rawVal * rate;
+
+      state.transactions.push({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        date,
+        concept,
+        type,
+        currency,
+        originalAmount: Number(rawVal.toFixed(4)),
+        rate: Number(rate.toFixed(4)),
+        amountUsd: Number(amountUsd.toFixed(4)),
+        amountBs: Number(amountBs.toFixed(4))
+      });
+
+      document.getElementById('txConcept').value = '';
+      document.getElementById('txAmountExpr').value = '';
+      window.updateTxPreview();
+      renderAll();
+      await saveCloudData();
+    });
+
+    window.deleteTransaction = async function (id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      renderAll();
+      await saveCloudData();
+    };
+
+    window.clearAllData = async function () {
+      if (!confirm('¿Deseas eliminar todos los movimientos del Libro Diario y el Calendario de Pagos?')) return;
+      state.transactions = [];
+      state.quincenas = {};
+      renderAll();
+      renderScheduleModule(true);
+      await saveCloudData();
+    };
+
+    // ==================== RENDERIZADO PRINCIPAL Y SECCIÓN "POR PAGAR" ====================
+    function renderSummary() {
+      const combined = getCombinedTransactions();
+      let debeUsd = 0, haberUsd = 0, debeBs = 0, haberBs = 0;
+
+      for (const tx of combined) {
+        const calc = computeTxAmounts(tx);
+        if (tx.type === 'ingreso') {
+          debeUsd += calc.amountUsd;
+          debeBs += calc.amountBs;
+        } else {
+          haberUsd += calc.amountUsd;
+          haberBs += calc.amountBs;
+        }
+      }
+
+      const saldoUsd = debeUsd - haberUsd;
+      const saldoBs = debeBs - haberBs;
+      const isUsd = state.totalCurrency === 'USD';
+
+      document.getElementById('badgeCurrencyDebe').textContent = isUsd ? 'USD' : 'Bs.';
+      document.getElementById('badgeCurrencyHaber').textContent = isUsd ? 'USD' : 'Bs.';
+      document.getElementById('badgeCurrencySaldo').textContent = isUsd ? 'USD' : 'Bs.';
+
+      if (isUsd) {
+        document.getElementById('summaryDebe').textContent = formatUsd(debeUsd);
+        document.getElementById('summaryDebeSecondary').textContent = `En Bs. (tasa hoy): ${formatBs(debeBs)}`;
+        document.getElementById('summaryHaber').textContent = formatUsd(haberUsd);
+        document.getElementById('summaryHaberSecondary').textContent = `En Bs.: ${formatBs(haberBs)}`;
+        const saldoEl = document.getElementById('summarySaldo');
+        saldoEl.textContent = formatUsd(saldoUsd);
+        saldoEl.className = `mt-2 text-2xl sm:text-3xl font-bold tabular-nums ${saldoUsd >= 0 ? 'text-blue-700 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'}`;
+        document.getElementById('summarySaldoSecondary').textContent = `En Bs.: ${formatBs(saldoBs)}`;
+      } else {
+        document.getElementById('summaryDebe').textContent = formatBs(debeBs);
+        document.getElementById('summaryDebeSecondary').textContent = `En USD (tasa hoy): ${formatUsd(debeUsd)}`;
+        document.getElementById('summaryHaber').textContent = formatBs(haberBs);
+        document.getElementById('summaryHaberSecondary').textContent = `En USD: ${formatUsd(haberUsd)}`;
+        const saldoEl = document.getElementById('summarySaldo');
+        saldoEl.textContent = formatBs(saldoBs);
+        saldoEl.className = `mt-2 text-2xl sm:text-3xl font-bold tabular-nums ${saldoBs >= 0 ? 'text-blue-700 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'}`;
+        document.getElementById('summarySaldoSecondary').textContent = `En USD: ${formatUsd(saldoUsd)}`;
+      }
+    }
+
+    function renderMainPendingPayments() {
+      const activeQ = getCurrentActiveQuincenaForDate(new Date());
+      const qKey = getQuincenaKey(activeQ.year, activeQ.monthIdx, activeQ.q);
+      const rec = ensureQuincenaRecord(qKey);
+      const pending = (rec.payments || []).filter(p => !p.paid).sort((a, b) => a.date.localeCompare(b.date));
+
+      document.getElementById('mainPendingPeriodLabel').textContent = getQuincenaLabel(activeQ.year, activeQ.monthIdx, activeQ.q);
+      document.getElementById('mainPendingBadge').textContent = `${pending.length} pendiente(s)`;
+
+      const container = document.getElementById('mainPendingPaymentsList');
+      if (!pending.length) {
+        container.innerHTML = `
+          <div class="col-span-full rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+            No hay pagos pendientes por pagar en la quincena en curso.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = pending.map(p => {
+        const estBs = Number(p.amountUsd || 0) * Number(state.bcvRate || p.rate || 1);
+        return `
+          <div class="rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/40 dark:bg-amber-950/20 p-4 flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-bold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(p.concept)}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">Ref: ${p.date}</p>
+              </div>
+              <span class="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200">
+                Por pagar
+              </span>
+            </div>
+
+            <div class="flex items-end justify-between gap-2 pt-2 border-t border-amber-200/60 dark:border-amber-800/40">
+              <div class="tabular-nums">
+                <p class="text-base font-bold text-slate-900 dark:text-white">${formatUsd(p.amountUsd)}</p>
+                <p class="text-xs text-blue-700 dark:text-blue-400">Est. hoy: ${formatBs(estBs)}</p>
+              </div>
+              <button
+                type="button"
+                onclick="handlePaymentToggle('${qKey}', '${p.id}')"
+                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition min-h-[38px]"
+              >
+                Registrar Pago
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.setLedgerQuincena = function (q) {
+      state.ledgerQuincena = q;
+      const b1 = document.getElementById('ledgerBtnQ1');
+      const b2 = document.getElementById('ledgerBtnQ2');
+      if (q === 1) {
+        b1.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[36px] bg-blue-600 text-white';
+        b2.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[36px] text-slate-700 dark:text-slate-300';
+      } else {
+        b2.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[36px] bg-blue-600 text-white';
+        b1.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[36px] text-slate-700 dark:text-slate-300';
+      }
+      renderQuincenaBalanceSection();
+    };
+
+    window.renderQuincenaBalanceSection = function () {
+      const monthIdx = parseInt(document.getElementById('ledgerQMonth')?.value ?? '0', 10);
+      const year = parseInt(document.getElementById('ledgerQYear')?.value, 10) || new Date().getFullYear();
+      const q = state.ledgerQuincena;
+
+      const { inCourse, entries } = getQuincenaLedgerEntries(year, monthIdx, q);
+      const incomes = entries.filter(e => e.type === 'ingreso');
+      const expenses = entries.filter(e => e.type === 'egreso');
+
+      let debeUsd = 0, debeBs = 0, haberUsd = 0, haberBs = 0;
+
+      for (const item of incomes) {
+        const calc = computeTxAmounts(item);
+        debeUsd += calc.amountUsd;
+        debeBs += calc.amountBs;
+      }
+
+      for (const item of expenses) {
+        const calc = computeTxAmounts(item);
+        haberUsd += calc.amountUsd;
+        haberBs += calc.amountBs;
+      }
+
+      const saldoUsd = debeUsd - haberUsd;
+      const saldoBs = debeBs - haberBs;
+
+      const badge = document.getElementById('lqStatusBadge');
+      if (inCourse) {
+        badge.textContent = 'En curso · Activa';
+        badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-600 text-white';
+      } else {
+        badge.textContent = 'Quincena';
+        badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+      }
+
+      document.getElementById('lqDebeUsd').textContent = formatUsd(debeUsd);
+      document.getElementById('lqDebeBs').textContent = formatBs(debeBs);
+      document.getElementById('lqHaberUsd').textContent = formatUsd(haberUsd);
+      document.getElementById('lqHaberBs').textContent = formatBs(haberBs);
+
+      const saldoEl = document.getElementById('lqSaldoUsd');
+      saldoEl.textContent = formatUsd(saldoUsd);
+      saldoEl.className = `mt-1.5 text-xl font-bold tabular-nums ${saldoUsd >= 0 ? 'text-blue-800 dark:text-blue-300' : 'text-rose-600 dark:text-rose-400'}`;
+      document.getElementById('lqSaldoBs').textContent = formatBs(saldoBs);
+
+      document.getElementById('lqIncomeCount').textContent = `${incomes.length}`;
+      document.getElementById('lqExpenseCount').textContent = `${expenses.length}`;
+
+      document.getElementById('lqIncomeItems').innerHTML = incomes.length
+        ? incomes.map(item => {
+          const calc = computeTxAmounts(item);
+          return `
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+              <span class="font-medium truncate">${escapeHtml(item.concept)}</span>
+              <span class="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">${formatUsd(calc.amountUsd)}</span>
+            </div>
+          `;
+        }).join('')
+        : `<div class="p-4 text-center text-xs text-slate-400">Sin ingresos en esta quincena.</div>`;
+
+      document.getElementById('lqExpenseItems').innerHTML = expenses.length
+        ? expenses.map(item => {
+          const calc = computeTxAmounts(item);
+          return `
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+              <span class="font-medium truncate">${escapeHtml(item.concept)}</span>
+              <span class="font-bold text-rose-700 dark:text-rose-400 tabular-nums shrink-0">${formatUsd(calc.amountUsd)}</span>
+            </div>
+          `;
+        }).join('')
+        : `<div class="p-4 text-center text-xs text-slate-400">Sin egresos en esta quincena.</div>`;
+    };
+
+    window.renderLedger = function () {
+      const query = (document.getElementById('ledgerSearch').value || '').trim().toLowerCase();
+      const combined = getCombinedTransactions();
+      const filtered = combined.filter(t => !query || t.concept.toLowerCase().includes(query));
+
+      const debes = filtered.filter(t => t.type === 'ingreso');
+      const haberes = filtered.filter(t => t.type === 'egreso');
+
+      document.getElementById('colDebeTotal').textContent = formatUsd(
+        debes.reduce((a, b) => a + computeTxAmounts(b).amountUsd, 0)
+      );
+      document.getElementById('colHaberTotal').textContent = formatUsd(
+        haberes.reduce((a, b) => a + computeTxAmounts(b).amountUsd, 0)
+      );
+
+      const renderColumn = (items, containerId, emptyText, accentClass) => {
+        const el = document.getElementById(containerId);
+        if (!items.length) {
+          el.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">${emptyText}</div>`;
+          return;
+        }
+        el.innerHTML = items.map(item => {
+          const isSynced = Boolean(item.source && item.source !== 'manual');
+          const calc = computeTxAmounts(item);
+          const anchorTag = item.type === 'ingreso'
+            ? (item.currency === 'BS' ? ' · Ancla Bs.' : ' · Ancla USD')
+            : '';
+
+          return `
+            <div class="p-3 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-semibold text-sm truncate">${escapeHtml(item.concept)}</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  ${item.date} · Tasa: ${Number(calc.effectiveRate).toFixed(2)}${anchorTag}${isSynced ? ' · Quincena' : ''}
+                </p>
+              </div>
+              <div class="text-right shrink-0 flex items-center gap-2">
+                <div>
+                  <p class="text-sm font-bold tabular-nums ${accentClass}">${formatUsd(calc.amountUsd)}</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">${formatBs(calc.amountBs)}</p>
+                </div>
+                ${
+                  isSynced
+                    ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Auto</span>`
+                    : `<button type="button" onclick="deleteTransaction('${item.id}')" title="Eliminar" class="text-slate-400 hover:text-rose-600 px-1.5 py-1 rounded text-xs">✕</button>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      renderColumn(debes, 'debeList', 'Sin ingresos en el Debe', 'text-emerald-700 dark:text-emerald-400');
+      renderColumn(haberes, 'haberList', 'Sin egresos en el Haber', 'text-rose-700 dark:text-rose-400');
+      document.getElementById('txCountLabel').textContent = `${filtered.length} de ${combined.length} movimiento(s)`;
+    };
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      renderSummary();
+      renderMainPendingPayments();
+      renderQuincenaBalanceSection();
+      window.renderLedger();
+      if (!document.getElementById('journalModal').classList.contains('hidden')) {
+        window.renderJournalModal();
+      }
+    }
+
+    // ==================== MODAL HISTÓRICO Y EXPORTACIÓN EXCEL ====================
+    window.openJournalModal = function () {
+      document.getElementById('journalModal').classList.remove('hidden');
+      window.renderJournalModal();
+    };
+
+    window.closeJournalModal = function () {
+      document.getElementById('journalModal').classList.add('hidden');
+    };
+
+    window.resetJournalFilters = function () {
+      document.getElementById('filterFrom').value = '';
+      document.getElementById('filterTo').value = '';
+      document.getElementById('filterType').value = 'ALL';
+      window.renderJournalModal();
+    };
+
+    window.renderJournalModal = function () {
+      const from = document.getElementById('filterFrom')?.value || '';
+      const to = document.getElementById('filterTo')?.value || '';
+      const typeFilter = document.getElementById('filterType')?.value || 'ALL';
+
+      const sorted = [...getCombinedTransactions()].sort((a, b) => a.date.localeCompare(b.date));
+      let saldoUsd = 0, saldoBs = 0;
+      const rows = [];
+
+      sorted.forEach((tx, idx) => {
+        const calc = computeTxAmounts(tx);
+        const debeUsd = tx.type === 'ingreso' ? calc.amountUsd : 0;
+        const haberUsd = tx.type === 'egreso' ? calc.amountUsd : 0;
+        const debeBs = tx.type === 'ingreso' ? calc.amountBs : 0;
+        const haberBs = tx.type === 'egreso' ? calc.amountBs : 0;
+        saldoUsd += debeUsd - haberUsd;
+        saldoBs += debeBs - haberBs;
+
+        if ((!from || tx.date >= from) && (!to || tx.date <= to) && (typeFilter === 'ALL' || tx.type === typeFilter)) {
+          rows.push({
+            num: idx + 1,
+            date: tx.date,
+            concept: tx.concept,
+            rate: calc.effectiveRate,
+            debeUsd,
+            haberUsd,
+            saldoUsd,
+            debeBs,
+            haberBs,
+            saldoBs
+          });
+        }
+      });
+
+      const tbody = document.getElementById('journalTableBody');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-400">No hay asientos que coincidan con el filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+          <td class="py-2.5 px-3 text-slate-500">${r.num}</td>
+          <td class="py-2.5 px-3 whitespace-nowrap">${r.date}</td>
+          <td class="py-2.5 px-3 font-medium">${escapeHtml(r.concept)}</td>
+          <td class="py-2.5 px-3 text-right text-slate-500">${r.rate.toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-right font-semibold text-emerald-700 dark:text-emerald-400">${r.debeUsd ? formatUsd(r.debeUsd) : '—'}</td>
+          <td class="py-2.5 px-3 text-right font-semibold text-rose-700 dark:text-rose-400">${r.haberUsd ? formatUsd(r.haberUsd) : '—'}</td>
+          <td class="py-2.5 px-3 text-right font-bold text-blue-800 dark:text-blue-300">${formatUsd(r.saldoUsd)}</td>
+          <td class="py-2.5 px-3 text-right font-semibold text-emerald-700 dark:text-emerald-400">${r.debeBs ? formatBs(r.debeBs) : '—'}</td>
+          <td class="py-2.5 px-3 text-right font-semibold text-rose-700 dark:text-rose-400">${r.haberBs ? formatBs(r.haberBs) : '—'}</td>
+          <td class="py-2.5 px-3 text-right font-bold text-blue-800 dark:text-blue-300">${formatBs(r.saldoBs)}</td>
+        </tr>
+      `).join('');
+    };
+
+    window.exportToExcel = function () {
+      if (typeof XLSX === 'undefined') {
+        alert('No se cargó la librería de Excel.');
+        return;
+      }
+      const sorted = [...getCombinedTransactions()].sort((a, b) => a.date.localeCompare(b.date));
+      let saldoUsd = 0, saldoBs = 0;
+
+      const sheetData = sorted.map(tx => {
+        const calc = computeTxAmounts(tx);
+        const debeUsd = tx.type === 'ingreso' ? calc.amountUsd : 0;
+        const haberUsd = tx.type === 'egreso' ? calc.amountUsd : 0;
+        const debeBs = tx.type === 'ingreso' ? calc.amountBs : 0;
+        const haberBs = tx.type === 'egreso' ? calc.amountBs : 0;
+        saldoUsd += debeUsd - haberUsd;
+        saldoBs += debeBs - haberBs;
+
+        return {
+          'Fecha': tx.date,
+          'Concepto': tx.concept,
+          'Tasa': Number(calc.effectiveRate.toFixed(2)),
+          'Monto Original': Number((tx.originalAmount || 0).toFixed(2)),
+          'Moneda Anclada': tx.currency,
+          'Monto (Bs)': Number(calc.amountBs.toFixed(2)),
+          'Monto (USD)': Number(calc.amountUsd.toFixed(2)),
+          'Debe (USD)': Number(debeUsd.toFixed(2)),
+          'Haber (USD)': Number(haberUsd.toFixed(2)),
+          'Saldo (USD)': Number(saldoUsd.toFixed(2)),
+          'Debe (Bs)': Number(debeBs.toFixed(2)),
+          'Haber (Bs)': Number(haberBs.toFixed(2)),
+          'Saldo (Bs)': Number(saldoBs.toFixed(2))
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(sheetData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Presu');
+      XLSX.writeFile(wb, `Presu_${state.username || 'usuario'}_${todayISO()}.xlsx`);
+    };
+
+    // ==================== CALENDARIO DE PAGOS Y LIQUIDACIÓN ====================
+    function updateQuincenaButtonsUI(q) {
+      const btn1 = document.getElementById('btnQ1');
+      const btn2 = document.getElementById('btnQ2');
+      if (q === 1) {
+        btn1.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition min-h-[38px] bg-blue-600 text-white';
+        btn2.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition min-h-[38px] text-slate-700 dark:text-slate-300';
+      } else {
+        btn2.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition min-h-[38px] bg-blue-600 text-white';
+        btn1.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition min-h-[38px] text-slate-700 dark:text-slate-300';
+      }
+    }
+
+    window.setQuincena = function (q) {
+      state.activeQuincena = q;
+      updateQuincenaButtonsUI(q);
+      renderScheduleModule(true);
+    };
+
+    window.onSchedulePeriodChange = function () {
+      renderScheduleModule(true);
+    };
+
+    window.syncQuincenaWithDate = function () {
+      const dateStr = document.getElementById('schedDate').value;
+      if (!dateStr) return;
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return;
+      const year = parseInt(parts[0], 10);
+      const monthIdx = parseInt(parts[1], 10) - 1;
+      const day = parseInt(parts[2], 10);
+      const q = day >= lastDayOfMonth(year, monthIdx) ? 2 : 1;
+      state.activeQuincena = q;
+      document.getElementById('schedMonth').value = String(monthIdx);
+      document.getElementById('schedYear').value = String(year);
+      updateQuincenaButtonsUI(q);
+      renderScheduleModule(false);
+    };
+
+    window.saveQuincenaBudget = async function () {
+      const monthIdx = parseInt(document.getElementById('schedMonth').value, 10);
+      const year = parseInt(document.getElementById('schedYear').value, 10) || new Date().getFullYear();
+      const rec = ensureQuincenaRecord(getQuincenaKey(year, monthIdx, state.activeQuincena));
+      rec.salaryUsd = Math.max(0, parseFloat(document.getElementById('qSalaryBase').value) || 0);
+      rec.deductionsUsd = Math.max(0, parseFloat(document.getElementById('qDeductionsUsd').value) || 0);
+      updateScheduleSummary(rec);
+      renderAll();
+      await saveCloudData();
+    };
+
+    function updateScheduleSummary(rec) {
+      const rate = parseFloat(document.getElementById('schedCustomRate').value) || state.bcvRate || 1;
+      const salary = Number(rec.salaryUsd) || 0;
+      const deductions = Number(rec.deductionsUsd) || 0;
+      const scheduledUsd = (rec.payments || []).reduce((acc, p) => acc + (Number(p.amountUsd) || 0), 0);
+      const availableUsd = salary - deductions - scheduledUsd;
+
+      document.getElementById('qSalaryBsHint').textContent = `Equivalente: ${formatBs(salary * rate)}`;
+      document.getElementById('qDeductionsBsHint').textContent = `Equivalente: ${formatBs(deductions * rate)}`;
+
+      const availEl = document.getElementById('qAvailableUsd');
+      availEl.textContent = formatUsd(availableUsd);
+      availEl.className = `text-2xl font-bold tabular-nums ${availableUsd >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+      document.getElementById('qAvailableBs').textContent = formatBs(availableUsd * rate);
+      document.getElementById('qScheduledSumHint').textContent = `Pagos programados: ${formatUsd(scheduledUsd)}`;
+    }
+
+    window.convertFromUsd = function () {
+      const rate = parseFloat(document.getElementById('schedCustomRate').value);
+      const usd = parseFloat(document.getElementById('schedAmountUsd').value);
+      if (rate > 0 && !Number.isNaN(usd)) document.getElementById('schedAmountBs').value = (usd * rate).toFixed(2);
+      const monthIdx = parseInt(document.getElementById('schedMonth').value, 10);
+      const year = parseInt(document.getElementById('schedYear').value, 10) || new Date().getFullYear();
+      updateScheduleSummary(ensureQuincenaRecord(getQuincenaKey(year, monthIdx, state.activeQuincena)));
+    };
+
+    window.convertFromBs = function () {
+      const rate = parseFloat(document.getElementById('schedCustomRate').value);
+      const bs = parseFloat(document.getElementById('schedAmountBs').value);
+      if (rate > 0 && !Number.isNaN(bs)) document.getElementById('schedAmountUsd').value = (bs / rate).toFixed(2);
+    };
+
+    window.handlePaymentToggle = async function (qKey, paymentId) {
+      const rec = ensureQuincenaRecord(qKey);
+      const item = rec.payments.find(p => p.id === paymentId);
+      if (!item) return;
+
+      if (item.paid) {
+        if (!confirm(`¿Deseas marcar "${item.concept}" nuevamente como "Por pagar"?`)) return;
+        item.paid = false;
+        delete item.paidRate;
+        delete item.paidUsd;
+        delete item.paidBs;
+        delete item.paidDate;
+        renderScheduleModule(false);
+        renderAll();
+        await saveCloudData();
+        return;
+      }
+
+      pendingSettleTarget = { qKey, paymentId };
+      settleLastEdited = 'BS';
+
+      const defaultRate = Number(state.bcvRate || item.rate || 1);
+      const plannedUsd = Number(item.amountUsd) || 0;
+      const plannedBs = Number((plannedUsd * defaultRate).toFixed(2));
+
+      document.getElementById('settleConceptSubtitle').textContent = item.concept;
+      document.getElementById('settlePlannedInfo').textContent = `${formatUsd(plannedUsd)} (${formatBs(Number(item.amountBs) || plannedBs)})`;
+      document.getElementById('settleRate').value = defaultRate.toFixed(4);
+      document.getElementById('settlePaidBs').value = plannedBs > 0 ? plannedBs.toFixed(2) : '';
+      document.getElementById('settlePaidUsd').value = plannedUsd > 0 ? plannedUsd.toFixed(2) : '';
+
+      document.getElementById('settlePaymentModal').classList.remove('hidden');
+      document.getElementById('settlePaidBs').focus();
+    };
+
+    window.closeSettleModal = function () {
+      pendingSettleTarget = null;
+      document.getElementById('settlePaymentModal').classList.add('hidden');
+    };
+
+    window.onSettleRateChange = function () {
+      const rate = parseFloat(document.getElementById('settleRate').value);
+      if (!rate || rate <= 0) return;
+      if (settleLastEdited === 'BS') {
+        const bs = parseFloat(document.getElementById('settlePaidBs').value);
+        if (!Number.isNaN(bs) && bs >= 0) document.getElementById('settlePaidUsd').value = (bs / rate).toFixed(2);
+      } else {
+        const usd = parseFloat(document.getElementById('settlePaidUsd').value);
+        if (!Number.isNaN(usd) && usd >= 0) document.getElementById('settlePaidBs').value = (usd * rate).toFixed(2);
+      }
+    };
+
+    window.onSettleBsChange = function () {
+      settleLastEdited = 'BS';
+      const rate = parseFloat(document.getElementById('settleRate').value);
+      const bs = parseFloat(document.getElementById('settlePaidBs').value);
+      if (rate > 0 && !Number.isNaN(bs)) document.getElementById('settlePaidUsd').value = (bs / rate).toFixed(2);
+    };
+
+    window.onSettleUsdChange = function () {
+      settleLastEdited = 'USD';
+      const rate = parseFloat(document.getElementById('settleRate').value);
+      const usd = parseFloat(document.getElementById('settlePaidUsd').value);
+      if (rate > 0 && !Number.isNaN(usd)) document.getElementById('settlePaidBs').value = (usd * rate).toFixed(2);
+    };
+
+    document.getElementById('settlePaymentForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (!pendingSettleTarget) return;
+
+      const rate = parseFloat(document.getElementById('settleRate').value);
+      const rawBs = parseFloat(document.getElementById('settlePaidBs').value);
+      const rawUsd = parseFloat(document.getElementById('settlePaidUsd').value);
+
+      if (!rate || rate <= 0 || ((Number.isNaN(rawBs) || rawBs <= 0) && (Number.isNaN(rawUsd) || rawUsd <= 0))) {
+        alert('Ingresa una tasa válida y un monto pagado en Bs. o USD mayor a cero.');
+        return;
+      }
+
+      let finalUsd = 0, finalBs = 0;
+      if (settleLastEdited === 'USD' && !Number.isNaN(rawUsd) && rawUsd > 0) {
+        finalUsd = rawUsd;
+        finalBs = rawUsd * rate;
+      } else if (!Number.isNaN(rawBs) && rawBs > 0) {
+        finalBs = rawBs;
+        finalUsd = rawBs / rate;
+      } else {
+        finalUsd = rawUsd;
+        finalBs = rawUsd * rate;
+      }
+
+      const { qKey, paymentId } = pendingSettleTarget;
+      const rec = ensureQuincenaRecord(qKey);
+      const item = rec.payments.find(p => p.id === paymentId);
+      if (item) {
+        item.paid = true;
+        item.paidRate = Number(rate.toFixed(4));
+        item.paidUsd = Number(finalUsd.toFixed(2));
+        item.paidBs = Number(finalBs.toFixed(2));
+        item.paidDate = todayISO();
+      }
+
+      window.closeSettleModal();
+      renderScheduleModule(false);
+      renderAll();
+      await saveCloudData();
+    });
+
+    function renderScheduleModule(autoSetCorrelativeDate = true) {
+      const monthSelect = document.getElementById('schedMonth');
+      const yearInput = document.getElementById('schedYear');
+      const monthIdx = parseInt(monthSelect.value, 10);
+      const year = parseInt(yearInput.value, 10) || new Date().getFullYear();
+      const q = state.activeQuincena;
+
+      const correlativeDate = getCorrelativeDate(year, monthIdx, q);
+      const schedDateEl = document.getElementById('schedDate');
+      if (autoSetCorrelativeDate || !schedDateEl.value) schedDateEl.value = correlativeDate;
+
+      document.getElementById('qListTitle').textContent = `Pagos · ${getQuincenaLabel(year, monthIdx, q)}`;
+      document.getElementById('schedDateQuincenaBadge').textContent = `Fecha correlativa asignada: ${correlativeDate}`;
+
+      const key = getQuincenaKey(year, monthIdx, q);
+      const rec = ensureQuincenaRecord(key);
+
+      document.getElementById('qSalaryBase').value = rec.salaryUsd || '';
+      document.getElementById('qDeductionsUsd').value = rec.deductionsUsd || '';
+      updateScheduleSummary(rec);
+
+      const payments = [...(rec.payments || [])].sort((a, b) => a.date.localeCompare(b.date));
+      document.getElementById('qListCount').textContent = `${payments.length} pago(s)`;
+
+      const listEl = document.getElementById('qPaymentsList');
+      listEl.innerHTML = payments.length
+        ? payments.map(p => {
+          const isPaid = Boolean(p.paid);
+          const shownUsd = isPaid && typeof p.paidUsd === 'number' ? p.paidUsd : p.amountUsd;
+          const shownBs = isPaid && typeof p.paidBs === 'number' ? p.paidBs : p.amountBs;
+          const shownRate = isPaid && typeof p.paidRate === 'number' ? p.paidRate : p.rate;
+
+          return `
+            <div class="border rounded-2xl p-3.5 flex items-center justify-between gap-3 transition ${
+              isPaid ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800' : 'bg-white dark:bg-slate-950/50 border-slate-200 dark:border-slate-800'
+            }">
+              <div class="min-w-0">
+                <p class="font-bold text-sm truncate ${isPaid ? 'line-through text-slate-500' : ''}">${escapeHtml(p.concept)}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                  Fecha: ${p.date} · Tasa ${isPaid ? 'pago' : 'ref'}: ${Number(shownRate).toFixed(2)}
+                </p>
+              </div>
+              <div class="text-right shrink-0 flex items-center gap-2">
+                <div>
+                  <p class="font-bold text-sm tabular-nums ${isPaid ? 'text-emerald-700 dark:text-emerald-400' : ''}">${formatUsd(shownUsd)}</p>
+                  <p class="text-xs font-semibold text-blue-700 dark:text-blue-400 tabular-nums">${formatBs(shownBs)}</p>
+                </div>
+                <button
+                  type="button"
+                  onclick="handlePaymentToggle('${key}', '${p.id}')"
+                  class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition min-h-[36px] ${
+                    isPaid ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-amber-100 dark:bg-amber-900/60 hover:bg-amber-200 text-amber-900 dark:text-amber-200'
+                  }"
+                >
+                  ${isPaid ? 'Pagado' : 'Por pagar'}
+                </button>
+                <button
+                  type="button"
+                  onclick="deleteScheduledPayment('${key}', '${p.id}')"
+                  title="Eliminar pago"
+                  class="text-slate-400 hover:text-rose-600 px-1.5 py-1 rounded-lg text-xs font-bold"
+                >✕</button>
+              </div>
+            </div>
+          `;
+        }).join('')
+        : `<div class="bg-slate-50 dark:bg-slate-950/50 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-8 text-center text-sm text-slate-400">No hay pagos programados en esta quincena.</div>`;
+
+      renderNextQuincenaBoxes();
+    }
+
+    function renderNextQuincenaBoxes() {
+      const next = getNextQuincenaAfterToday();
+      const nextKey = getQuincenaKey(next.year, next.monthIdx, next.q);
+      const nextRec = ensureQuincenaRecord(nextKey);
+      const nextPayments = [...(nextRec.payments || [])].sort((a, b) => a.date.localeCompare(b.date));
+
+      document.getElementById('nextQTitle').textContent = `Próxima Quincena — ${getQuincenaLabel(next.year, next.monthIdx, next.q)}`;
+      document.getElementById('nextQTodayInfo').textContent = `Siguiente a la quincena en curso hoy (${todayISO()}) · Toca un recuadro para alternar entre "Por pagar" y "Pagado"`;
+      document.getElementById('nextQBadge').textContent = `${nextPayments.length} pago(s)`;
+
+      const boxesEl = document.getElementById('nextQBoxes');
+      if (!nextPayments.length) {
+        boxesEl.innerHTML = `<div class="col-span-full bg-slate-50 dark:bg-slate-950/50 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center text-sm text-slate-400">No hay pagos registrados para la próxima quincena.</div>`;
+        return;
+      }
+
+      boxesEl.innerHTML = nextPayments.map(p => {
+        const isPaid = Boolean(p.paid);
+        const shownUsd = isPaid && typeof p.paidUsd === 'number' ? p.paidUsd : p.amountUsd;
+        const shownBs = isPaid && typeof p.paidBs === 'number' ? p.paidBs : p.amountBs;
+        const shownRate = isPaid && typeof p.paidRate === 'number' ? p.paidRate : p.rate;
+
+        return `
+          <button
+            type="button"
+            onclick="handlePaymentToggle('${nextKey}', '${p.id}')"
+            class="text-left rounded-2xl p-4 border-2 transition min-h-[96px] flex flex-col justify-between gap-2 ${
+              isPaid
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-400 dark:border-emerald-700 text-slate-600 dark:text-slate-300'
+                : 'bg-white dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 hover:border-blue-400'
+            }"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <span class="font-bold text-sm leading-snug ${isPaid ? 'line-through text-slate-500' : ''}">${escapeHtml(p.concept)}</span>
+              <span class="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                isPaid ? 'bg-emerald-600 text-white' : 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200'
+              }">${isPaid ? 'Pagado' : 'Por pagar'}</span>
+            </div>
+
+            <div class="flex items-baseline justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 tabular-nums">
+              <span class="text-xs text-slate-500 dark:text-slate-400">${p.date} · Tasa: ${Number(shownRate).toFixed(2)}</span>
+              <div class="text-right">
+                <span class="text-sm font-bold ${isPaid ? 'text-emerald-700 dark:text-emerald-400' : ''}">${formatUsd(shownUsd)}</span>
+                <span class="block text-[11px] text-blue-700 dark:text-blue-400">${formatBs(shownBs)}</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('schedForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const concept = document.getElementById('schedConcept').value.trim();
+      const dateStr = document.getElementById('schedDate').value;
+      const rate = parseFloat(document.getElementById('schedCustomRate').value);
+      const usd = parseFloat(document.getElementById('schedAmountUsd').value);
+      const bs = parseFloat(document.getElementById('schedAmountBs').value);
+
+      if (!concept || !dateStr || !rate || rate <= 0 || ((Number.isNaN(usd) || usd <= 0) && (Number.isNaN(bs) || bs <= 0))) {
+        alert('Completa el concepto, fecha, tasa personalizada y un monto válido.');
+        return;
+      }
+
+      const finalUsd = !Number.isNaN(usd) && usd > 0 ? usd : bs / rate;
+      const finalBs = !Number.isNaN(bs) && bs > 0 ? bs : usd * rate;
+
+      const parts = dateStr.split('-');
+      const year = parseInt(parts[0], 10);
+      const monthIdx = parseInt(parts[1], 10) - 1;
+      const day = parseInt(parts[2], 10);
+      const q = day >= lastDayOfMonth(year, monthIdx) ? 2 : 1;
+
+      const key = getQuincenaKey(year, monthIdx, q);
+      const rec = ensureQuincenaRecord(key);
+
+      rec.payments.push({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        date: dateStr,
+        concept,
+        rate: Number(rate.toFixed(4)),
+        amountUsd: Number(finalUsd.toFixed(2)),
+        amountBs: Number(finalBs.toFixed(2)),
+        paid: false
+      });
+
+      document.getElementById('schedConcept').value = '';
+      document.getElementById('schedAmountUsd').value = '';
+      document.getElementById('schedAmountBs').value = '';
+      document.getElementById('schedMonth').value = String(monthIdx);
+      document.getElementById('schedYear').value = String(year);
+      state.activeQuincena = q;
+      updateQuincenaButtonsUI(q);
+      renderScheduleModule(false);
+      renderAll();
+      await saveCloudData();
+    });
+
+    window.deleteScheduledPayment = async function (key, paymentId) {
+      const rec = ensureQuincenaRecord(key);
+      rec.payments = rec.payments.filter(p => p.id !== paymentId);
+      renderScheduleModule(false);
+      renderAll();
+      await saveCloudData();
+    };
+
+    // ==================== INICIALIZACIÓN ====================
+    (function init() {
+      const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
+      applyTheme(savedTheme);
+
+      const now = new Date();
+      document.getElementById('txDate').value = todayISO();
+
+      const currentPeriod = getCurrentActiveQuincenaForDate(now);
+      document.getElementById('schedMonth').value = String(currentPeriod.monthIdx);
+      document.getElementById('schedYear').value = String(currentPeriod.year);
+      state.activeQuincena = currentPeriod.q;
+      updateQuincenaButtonsUI(state.activeQuincena);
+
+      document.getElementById('ledgerQMonth').value = String(currentPeriod.monthIdx);
+      document.getElementById('ledgerQYear').value = String(currentPeriod.year);
+      window.setLedgerQuincena(currentPeriod.q);
+
+      document.getElementById('bcvRateInput').addEventListener('input', async function () {
+        const val = parseFloat(this.value);
+        if (val > 0) {
+          state.bcvRate = val;
+          const txRateEl = document.getElementById('txRate');
+          if (!txRateEl.dataset.userEdited) {
+            txRateEl.value = val;
+          }
+          window.updateTxPreview();
+          const schedRateEl = document.getElementById('schedCustomRate');
+          if (!schedRateEl.dataset.userEdited) {
+            schedRateEl.value = val;
+            window.convertFromUsd();
+          }
+          renderAll();
+          await saveCloudData();
+        }
+      });
+
+      document.getElementById('txRate').addEventListener('input', function () {
+        this.dataset.userEdited = '1';
+        window.updateTxPreview();
+      });
+
+      document.getElementById('schedCustomRate').addEventListener('input', function () {
+        this.dataset.userEdited = '1';
+      });
+    })();
+  </script>
+</body>
+</html>
